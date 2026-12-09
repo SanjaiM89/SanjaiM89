@@ -1,7 +1,12 @@
-Yoo Lets build a kernel in Rust
+Yo, let's build a kernel in Rust! 🦀
 
+**My Profiles**
+- Codeberg: https://codeberg.org/sanjaim89
+- Hugging Face: https://huggingface.co/sanjaim899
 
-My Codeberg Profile - https://codeberg.org/sanjaim89
+**My Products**
 
+Currently under active development and testing. These projects are not yet production-ready.
 
-HuggingFace Profile - https://huggingface.co/sanjaim899
+- LazyChat: https://lazychat.lazyconverter.space/
+- LazyConverter: https://lazyconverter.space/
