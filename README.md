@@ -8,5 +8,6 @@ Yo, let's build a kernel in Rust! 🦀
 
 Currently under active development and testing. These projects are not yet production-ready.
 
-- LazyChat: https://lazychat.lazyconverter.space/
-- LazyConverter: https://lazyconverter.space/
+- LazyChat: https://lazychat.lazyconverter.space
+- LazyConverter: https://lazyconverter.space
+- Loffyjen - httpsL//loffyjen.lazyconverter.space
