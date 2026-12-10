@@ -10,4 +10,4 @@ Currently under active development and testing. These projects are not yet produ
 
 - LazyChat: https://lazychat.lazyconverter.space
 - LazyConverter: https://lazyconverter.space
-- Loffyjen - httpsL//loffyjen.lazyconverter.space
+- Loffyjen - https://loffyjen.lazyconverter.space
