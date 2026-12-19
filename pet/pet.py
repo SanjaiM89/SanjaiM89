@@ -6,13 +6,17 @@ talks: its beak opens on every syllable while "hi, i'm sanjai" fills a pixel
 speech bubble word by word. A little crab pops up for "kernel in rust", the
 penguin hops, blinks while you read, and ducks back down for a nap.
 
+Beside it, the panel shows one number: my total contributions this month, read
+from my public contribution graph (or the GraphQL API when GITHUB_TOKEN is set).
+
 The SVGs use CSS animation only, with the art inlined as plain rects and no
 scripts, so GitHub shows them as plain images. The story plays on a 12 second
 loop. Anyone with reduced motion sees the finished picture, standing still.
 Standard library only; run it to redraw pet-light.svg and pet-dark.svg.
 """
-import os
+import datetime as dt, json, os, re, urllib.request
 
+USER = "SanjaiM89"          # whose contribution graph feeds the number
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 P = 6                       # one art pixel, in display pixels
@@ -275,6 +279,41 @@ def rects(cellset, x0, y0, col=None, u=U):
     return "".join(out)
 
 
+# ------------------------------------------------------------------ data
+def from_api(token):
+    """Inside the GitHub Action: the GraphQL API, which doesn't change shape."""
+    query = ("query($login:String!){user(login:$login){contributionsCollection{contributionCalendar"
+             "{weeks{contributionDays{date contributionCount}}}}}}")
+    req = urllib.request.Request("https://api.github.com/graphql",
+                                 data=json.dumps({"query": query, "variables": {"login": USER}}).encode(),
+                                 headers={"Authorization": f"bearer {token}", "User-Agent": "profile-pet/1.0"})
+    weeks = json.load(urllib.request.urlopen(req, timeout=30))["data"]["user"]["contributionsCollection"]["contributionCalendar"]["weeks"]
+    return {d["date"]: d["contributionCount"] for w in weeks for d in w["contributionDays"]}
+
+
+def from_page():
+    """Anywhere else: the public contribution graph on the profile page."""
+    req = urllib.request.Request(f"https://github.com/users/{USER}/contributions",
+                                 headers={"User-Agent": "profile-pet/1.0"})
+    html = urllib.request.urlopen(req, timeout=30).read().decode()
+    ids = {i: d for d, i in re.findall(r'data-date="(\d{4}-\d\d-\d\d)" id="(contribution-day-component-[\d-]+)"', html)}
+    days = {}
+    for i, text in re.findall(r'<tool-tip[^>]*for="(contribution-day-component-[\d-]+)"[^>]*>([^<]*)</tool-tip>', html):
+        if i in ids:
+            m = re.match(r"\s*(\d[\d,]*)", text)
+            days[ids[i]] = int(m.group(1).replace(",", "")) if m else 0
+    return days
+
+
+def month_total():
+    token = os.environ.get("GITHUB_TOKEN")
+    days = from_api(token) if token else from_page()
+    if len(days) < 300:   # something changed shape: keep the last pet rather than draw a wrong one
+        raise SystemExit(f"read only {len(days)} days from the contribution graph, so the pet stays as it is")
+    month = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m")
+    return sum(c for d, c in days.items() if d.startswith(month))
+
+
 # ------------------------------------------------------------------ scene
 THEMES = {
     "light": {"card": "#F5F8FD", "edge": "#DBE6F5", "accent": "#0562EF", "text": "#0A182F", "soft": "#5B6B86",
@@ -290,11 +329,9 @@ CLOUDS = ["...##...", ".#####..", "########"]
 CYCLE = 12.0
 
 CSS = """
-.lbl{font:600 11px ui-monospace,Menlo,monospace;letter-spacing:.14em;fill:@ACCENT}
 .k{font:500 10.5px ui-monospace,Menlo,monospace;letter-spacing:.1em;fill:@ACCENT}
-.v{font:400 13px ui-monospace,Menlo,monospace;fill:@TEXT}
-.u{font:400 11px ui-monospace,Menlo,monospace;fill:@SOFT}
-a:hover .k,a:hover .u{text-decoration:underline}
+.num{font:700 46px ui-monospace,Menlo,monospace;letter-spacing:-.02em;fill:@TEXT}
+.u{font:400 11px ui-monospace,Menlo,monospace;letter-spacing:.14em;fill:@SOFT}
 .cap{font:400 14px ui-sans-serif,system-ui,sans-serif;fill:@SOFT}
 @keyframes breathe{0%,100%{transform:translateY(0)}50%{transform:translateY(-@PIXpx)}}
 .br{animation:breathe 1.6s steps(1,end) infinite}
@@ -316,7 +353,7 @@ OUT = "animation-timing-function:ease-out"
 AWAY = "animation-timing-function:cubic-bezier(.55,0,1,.45)"
 
 
-def draw(theme):
+def draw(theme, st):
     W, H = 830, 330
     sx, sy, sw, sh = 28, 54, 470, 250
     ground = sy + sh
@@ -509,23 +546,17 @@ def draw(theme):
              f'{rects(fill, bx, by, WHITE)}{rects(edge, bx, by, SKY_INK)}{"".join(words)}</g>')
     b.append(f'<path d="{frame}" fill="none" stroke="{theme["bezel"]}" stroke-width="3" shape-rendering="crispEdges"/>')
 
-    # the product panel: name in the label style, the link under it in the soft ink
+    # the panel: one number, this month's contributions, and nothing else
     rx = sx + sw + 34
-    products = [("LAZYCODER", "lazycode.lazyconverter.space"),
-                ("LAZYCONVERTER", "lazyconverter.space"),
-                ("LOFFYJEN", "loffyjen.lazyconverter.space"),
-                ("LAZYBOARD", "lazyboard.lazyconverter.space")]
-    for j, (name, url) in enumerate(products):
-        y = 96 + j * 40
-        b.append(f'<a href="https://{url}" target="_blank">'
-                 f'<text class="k" x="{rx}" y="{y}">{name}</text>'
-                 f'<text class="u" x="{rx}" y="{y + 15}">https://{url}</text></a>')
+    b.append(f'<text class="k" x="{rx}" y="104">CONTRIBUTIONS</text>')
+    b.append(f'<text class="num" x="{rx}" y="160">{st["month"]:,}</text>')
+    b.append(f'<text class="u" x="{rx}" y="182">THIS MONTH</text>')
     b.append(f'<text class="cap" x="{rx}" y="{sy + sh - 34}">it fishes for bugs</text>')
     b.append(f'<text class="cap" x="{rx}" y="{sy + sh - 12}">no bugs, it naps</text>')
 
     title = (f"a tiny pixel penguin naps in the snow until a fish drops in, pops up and gulps the next one, says hi, "
              f"i'm sanjai, then flaps while a little crab waves for kernel in rust. it hops, blinks and ducks back "
-             f"for a nap, next to links to my products")
+             f"for a nap, next to my contribution count for this month")
     keyframes = "".join(f"@keyframes {name}{{{body}}}" for body, name in kf.items())
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" '
             f'viewBox="0 0 {W} {H}" role="img" aria-label="{title}"><title>{title}</title>'
@@ -533,7 +564,8 @@ def draw(theme):
 
 
 if __name__ == "__main__":
+    st = {"month": month_total()}
     for name, theme in THEMES.items():
         with open(os.path.join(HERE, f"pet-{name}.svg"), "w", encoding="utf-8") as f:
-            f.write(draw(theme))
-    print("drew pet-light.svg and pet-dark.svg")
+            f.write(draw(theme, st))
+    print(f"drew pet-light.svg and pet-dark.svg: {st['month']:,} contributions this month")
