@@ -20,5 +20,3 @@ Currently under active development and testing. These projects are not yet produ
 - **LazyBoard**: https://lazyboard.lazyconverter.space/
 
 ---
-
-<sub>the penguin is drawn by <a href="pet/pet.py">pet/pet.py</a> &mdash; run it to redraw the SVGs</sub>
